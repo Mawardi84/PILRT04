@@ -76,9 +76,13 @@ function isValidSessionId(id: string): boolean {
 function evaluateCreate(
   auth: MockAuth | null,
   sessionId: string,
-  data: Record<string, unknown>
+  data: Record<string, unknown>,
+  inAdminsCollection = false
 ): 'ALLOW' | 'PERMISSION_DENIED' {
   if (!auth || !auth.email_verified) return 'PERMISSION_DENIED';
+  const isAdmin =
+    auth.email === 'fxmawardi@gmail.com' || inAdminsCollection;
+  if (!isAdmin) return 'PERMISSION_DENIED';
   if (!isValidSessionId(sessionId)) return 'PERMISSION_DENIED';
   const baseKeys = Object.keys(makeValidPayload());
   const keys = Object.keys(data);
@@ -164,7 +168,12 @@ test('Dirty Dozen #9: Forged client timestamp denied', () => {
   assert.equal(evaluateCreate(auth, 'rt04_live_001', { ...makeValidPayload(), createdAt: '2020-01-01T00:00:00Z' }), 'PERMISSION_DENIED');
 });
 
-test('Dirty Dozen #10–12 baseline sanity: Valid operator create allowed', () => {
-  const auth: MockAuth = { uid: 'alice_uid_01', email: 'alice@example.com', email_verified: true };
-  assert.equal(evaluateCreate(auth, 'rt04_live_001', makeValidPayload()), 'ALLOW');
+test('Dirty Dozen #10–12: Non-admin verified Google user cannot create live sessions', () => {
+  const randomUser: MockAuth = { uid: 'stranger_01', email: 'stranger@example.com', email_verified: true };
+  assert.equal(evaluateCreate(randomUser, 'rt04_live_001', makeValidPayload('stranger_01')), 'PERMISSION_DENIED');
+});
+
+test('Dirty Dozen baseline sanity: Verified admin create allowed', () => {
+  const admin: MockAuth = { uid: 'admin_uid_01', email: 'fxmawardi@gmail.com', email_verified: true };
+  assert.equal(evaluateCreate(admin, 'rt04_live_001', makeValidPayload('admin_uid_01')), 'ALLOW');
 });

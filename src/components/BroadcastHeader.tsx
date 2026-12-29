@@ -5,6 +5,7 @@ import type { ProjectorConfig, ThemeMode } from '../types/election';
 import {
   BroadcastIcon,
   ChevronDownIcon,
+  LogOutIcon,
   ProjectorIcon,
   ShieldLogoIcon,
   TrophyIcon,
@@ -33,6 +34,7 @@ interface BroadcastHeaderProps {
   onCopyProjectorLink: () => Promise<boolean>;
   onOpenLiveModal: () => void;
   onOpenWinnerModal: () => void;
+  onSignOutOperator?: () => void;
 }
 
 const THEME_LABELS: Array<{ value: ThemeMode; label: string }> = [
@@ -61,6 +63,7 @@ export const BroadcastHeader: React.FC<BroadcastHeaderProps> = ({
   onCopyProjectorLink,
   onOpenLiveModal,
   onOpenWinnerModal,
+  onSignOutOperator,
 }) => {
   const [clockText, setClockText] = useState(() =>
     new Date().toLocaleTimeString('id-ID', {
@@ -304,6 +307,18 @@ export const BroadcastHeader: React.FC<BroadcastHeaderProps> = ({
             <TrophyIcon className="w-4 h-4" />
             <span>Kunci &amp; Pemenang</span>
           </button>
+
+          {onSignOutOperator && (
+            <button
+              type="button"
+              onClick={onSignOutOperator}
+              aria-label="Keluar dari akun panitia"
+              title="Kunci & Keluar Panitia"
+              className="p-2 rounded-lg surface-sub hover:opacity-90 cursor-pointer shrink-0"
+            >
+              <LogOutIcon className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
     </header>

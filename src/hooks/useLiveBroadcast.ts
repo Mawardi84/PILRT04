@@ -32,6 +32,10 @@ import {
   LIVE_SESSION_STORAGE_KEY,
   type LiveSessionData,
 } from '../utils/liveSnapshot';
+import {
+  formatAuthErrorMessage,
+  isAdminEmail,
+} from '../utils/security';
 import type { TallySummary } from '../utils/tally';
 
 export type LivePublishStatus =
@@ -92,6 +96,7 @@ export function useLiveBroadcastPublisher(
   const [user, setUser] = useState<User | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [adminStatus, setAdminStatus] = useState<'checking' | 'authorized' | 'denied'>('checking');
 
   const [sessionId, setSessionId] = useState<string>(() => loadStoredSessionId());
   const [broadcastEnabled, setBroadcastEnabled] = useState<boolean>(() =>
@@ -117,6 +122,43 @@ export function useLiveBroadcastPublisher(
     });
     return unsubscribe;
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!authReady) {
+      setAdminStatus('checking');
+      return () => {
+        cancelled = true;
+      };
+    }
+    if (!user || !user.emailVerified) {
+      setAdminStatus('denied');
+      return () => {
+        cancelled = true;
+      };
+    }
+    if (isAdminEmail(user.email, user.emailVerified)) {
+      setAdminStatus('authorized');
+      return () => {
+        cancelled = true;
+      };
+    }
+    setAdminStatus('checking');
+    void getDoc(doc(db, 'admins', user.uid))
+      .then((snap) => {
+        if (!cancelled) {
+          setAdminStatus(snap.exists() ? 'authorized' : 'denied');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAdminStatus('denied');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, user]);
 
   const persistSessionId = useCallback((nextId: string) => {
     setSessionId(nextId);
@@ -148,9 +190,9 @@ export function useLiveBroadcastPublisher(
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      if (!msg.includes('popup-closed-by-user')) {
-        setAuthError('Gagal masuk dengan akun Google. Silakan coba lagi.');
+      const friendly = formatAuthErrorMessage(error, window.location.hostname);
+      if (friendly) {
+        setAuthError(friendly);
       }
     } finally {
       setAuthBusy(false);
@@ -184,7 +226,7 @@ export function useLiveBroadcastPublisher(
     async (activeFlag: boolean) => {
       if (disabled || !authReady) return;
       const currentUser = user;
-      if (!currentUser || !currentUser.emailVerified) {
+      if (!currentUser || !currentUser.emailVerified || adminStatus !== 'authorized') {
         setPublishStatus(activeFlag ? 'auth_required' : 'idle');
         return;
       }
@@ -215,7 +257,7 @@ export function useLiveBroadcastPublisher(
             if (
               existingData.ownerId &&
               existingData.ownerId !== currentUser.uid &&
-              currentUser.email !== 'fxmawardi@gmail.com'
+              !isAdminEmail(currentUser.email, currentUser.emailVerified)
             ) {
               // Claim a new private session ID owned by the current operator.
               const fresh = generateLiveSessionId();
@@ -251,7 +293,10 @@ export function useLiveBroadcastPublisher(
             isLocked: payload.isLocked,
             ownerId: currentUser.uid,
           };
-        } else if (known.isLocked && currentUser.email !== 'fxmawardi@gmail.com') {
+        } else if (
+          known.isLocked &&
+          !isAdminEmail(currentUser.email, currentUser.emailVerified)
+        ) {
           // Respect Terminal State Locking: non-admin owner may only update display controls.
           await updateDoc(ref, {
             sessionActive: payload.sessionActive,
@@ -301,22 +346,26 @@ export function useLiveBroadcastPublisher(
         }
       }
     },
-    [authReady, disabled, persistSessionId, sessionId, state, summary, user]
+    [adminStatus, authReady, disabled, persistSessionId, sessionId, state, summary, user]
   );
 
   // Sync automatically whenever state changes while broadcast is enabled.
   useEffect(() => {
     if (disabled || !authReady) return;
     if (!broadcastEnabled) {
-      if (docKnownStateRef.current?.exists && user?.emailVerified) {
+      if (
+        docKnownStateRef.current?.exists &&
+        user?.emailVerified &&
+        adminStatus === 'authorized'
+      ) {
         void publishSnapshot(false);
       } else {
-        setPublishStatus(user ? 'idle' : 'idle');
+        setPublishStatus('idle');
       }
       return;
     }
 
-    if (!user || !user.emailVerified) {
+    if (!user || !user.emailVerified || adminStatus !== 'authorized') {
       setPublishStatus('auth_required');
       return;
     }
@@ -345,6 +394,7 @@ export function useLiveBroadcastPublisher(
       }
     };
   }, [
+    adminStatus,
     authReady,
     broadcastEnabled,
     disabled,
@@ -365,6 +415,7 @@ export function useLiveBroadcastPublisher(
   return {
     authReady,
     user,
+    adminStatus,
     authBusy,
     authError,
     sessionId,

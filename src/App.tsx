@@ -5,6 +5,7 @@ import { LiveShareModal } from './components/LiveShareModal';
 import { LogAndWitnessTab } from './components/LogAndWitnessTab';
 import { MergeNameModal } from './components/MergeNameModal';
 import { MobileLiveView } from './components/MobileLiveView';
+import { OperatorAuthGate } from './components/OperatorAuthGate';
 import { PrintBeritaAcaraTab } from './components/PrintBeritaAcaraTab';
 import { ProjectorView } from './components/ProjectorView';
 import { TallyWorkbench } from './components/TallyWorkbench';
@@ -28,6 +29,7 @@ import {
   getProjectorSessionIdFromLocation,
   mergeLiveSessionIntoElectionState,
 } from './utils/liveSnapshot';
+import { isOperatorGateRequired } from './utils/security';
 
 const OPERATOR_TABS: Array<{ id: OperatorTab; label: string }> = [
   { id: 'tally', label: 'Meja Hitung (Plano Live)' },
@@ -45,6 +47,14 @@ export default function App() {
   const projectorSessionId = useMemo(
     () => (isProjectorRoute ? getProjectorSessionIdFromLocation() : null),
     [isProjectorRoute]
+  );
+  const gateRequired = useMemo(
+    () =>
+      isOperatorGateRequired(
+        window.location.hostname,
+        window.location.search
+      ),
+    []
   );
   const [activeTab, setActiveTab] = useState<OperatorTab>('tally');
   const [winnerModalOpen, setWinnerModalOpen] = useState(false);
@@ -169,8 +179,15 @@ export default function App() {
     });
   };
 
+  const isOperatorBlocked =
+    !isSecondaryView &&
+    gateRequired &&
+    (!liveBroadcast.authReady ||
+      !liveBroadcast.user ||
+      liveBroadcast.adminStatus !== 'authorized');
+
   useKeyboardShortcuts({
-    enabled: !isSecondaryView,
+    enabled: !isSecondaryView && !isOperatorBlocked,
     onSelectView: (view) => store.updateProjector({ viewMode: view }),
     onExtendedProjector: () =>
       void projectorSync.openExtendedProjector(activeCloudSessionId),
@@ -205,6 +222,27 @@ export default function App() {
             confettiEnabled: !state.projector.confettiEnabled,
           })
         }
+      />
+    );
+  }
+
+  // Route 1.5: Operator Access Gate on public deployments (Vercel / custom domains / ?gate=1)
+  if (isOperatorBlocked) {
+    const gateStatus =
+      !liveBroadcast.authReady ||
+      (liveBroadcast.user && liveBroadcast.adminStatus === 'checking')
+        ? 'checking'
+        : !liveBroadcast.user
+          ? 'signed_out'
+          : 'denied';
+    return (
+      <OperatorAuthGate
+        status={gateStatus}
+        user={liveBroadcast.user}
+        authBusy={liveBroadcast.authBusy}
+        authError={liveBroadcast.authError}
+        onSignIn={() => void liveBroadcast.signInWithGoogle()}
+        onSignOut={() => void liveBroadcast.signOutUser()}
       />
     );
   }
@@ -270,6 +308,11 @@ export default function App() {
           }}
           onOpenLiveModal={() => setLiveModalOpen(true)}
           onOpenWinnerModal={() => setWinnerModalOpen(true)}
+          onSignOutOperator={
+            liveBroadcast.user
+              ? () => void liveBroadcast.signOutUser()
+              : undefined
+          }
         />
 
         {/* Popup blocker polite notice with direct Split-Screen shortcut */}

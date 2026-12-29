@@ -124,7 +124,10 @@ service cloud.firestore {
         data.breakingBannerActive is bool &&
         data.theme in ['studio-dark', 'emerald-light', 'high-contrast'] &&
         data.candidates is list && data.candidates.size() <= 25 &&
-        (data.candidates.size() == 0 || isValidCandidateItem(data.candidates[0])) &&
+        (data.candidates.size() == 0 || (
+          isValidCandidateItem(data.candidates[0]) &&
+          isValidCandidateItem(data.candidates[data.candidates.size() - 1])
+        )) &&
         isValidInvalidCounts(data.invalidCounts) &&
         data.lastPulseCandidate is string && data.lastPulseCandidate.size() <= 120 &&
         data.createdAt is timestamp &&
@@ -137,7 +140,7 @@ service cloud.firestore {
       allow get: if isValidSessionId(sessionId);
       allow list: if false;
 
-      allow create: if isVerifiedUser() &&
+      allow create: if isAdmin() &&
         isValidSessionId(sessionId) &&
         isValidLiveSession(incoming()) &&
         incoming().ownerId == request.auth.uid &&
