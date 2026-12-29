@@ -8,6 +8,7 @@ import { MobileLiveView } from './components/MobileLiveView';
 import { OperatorAuthGate } from './components/OperatorAuthGate';
 import { PrintBeritaAcaraTab } from './components/PrintBeritaAcaraTab';
 import { ProjectorView } from './components/ProjectorView';
+import { SplashScreen } from './components/SplashScreen';
 import { TallyWorkbench } from './components/TallyWorkbench';
 import { TickerAndLowerThird } from './components/TickerAndLowerThird';
 import { WinnerAndTieModal } from './components/WinnerAndTieModal';
@@ -70,6 +71,7 @@ export default function App() {
   const mirrorRef = useRef<HTMLDivElement>(null);
 
   const isSecondaryView = isProjectorRoute || liveRoute.isLiveViewer;
+  const [showSplash, setShowSplash] = useState(!isSecondaryView);
   const store = useElectionStore(isSecondaryView);
   const {
     state,
@@ -187,7 +189,7 @@ export default function App() {
       liveBroadcast.adminStatus !== 'authorized');
 
   useKeyboardShortcuts({
-    enabled: !isSecondaryView && !isOperatorBlocked,
+    enabled: !isSecondaryView && !isOperatorBlocked && !showSplash,
     onSelectView: (view) => store.updateProjector({ viewMode: view }),
     onExtendedProjector: () =>
       void projectorSync.openExtendedProjector(activeCloudSessionId),
@@ -224,6 +226,11 @@ export default function App() {
         }
       />
     );
+  }
+
+  // Route 1.2: Kampung Ngabean 3D Chibi Splash Screen (main entry only, skipped on Live HP / Projector)
+  if (!isSecondaryView && showSplash) {
+    return <SplashScreen onFinish={() => setShowSplash(false)} />;
   }
 
   // Route 1.5: Operator Access Gate on public deployments (Vercel / custom domains / ?gate=1)

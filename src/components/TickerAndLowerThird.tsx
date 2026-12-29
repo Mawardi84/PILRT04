@@ -110,7 +110,7 @@ export const TickerAndLowerThird: React.FC<TickerAndLowerThirdProps> = ({
   });
 
   items.push({
-    tag: 'SEMARANG',
+    tag: 'NGABEAN',
     tagColor: '#60a5fa',
     text:
       roundNumber > 1
