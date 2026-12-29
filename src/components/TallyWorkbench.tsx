@@ -30,6 +30,7 @@ interface TallyWorkbenchProps {
   canUndo: boolean;
   onReturnToActiveRound: () => void;
   onRecordValid: (name: string) => void;
+  onDecrementCandidate: (name: string) => void;
   onRecordInvalid: (categoryId: InvalidCategoryId) => void;
   onUndo: () => void;
   onOpenMerge: (preselectedSource?: string) => void;
@@ -60,6 +61,7 @@ export const TallyWorkbench: React.FC<TallyWorkbenchProps> = ({
   canUndo,
   onReturnToActiveRound,
   onRecordValid,
+  onDecrementCandidate,
   onRecordInvalid,
   onUndo,
   onOpenMerge,
@@ -121,6 +123,19 @@ export const TallyWorkbench: React.FC<TallyWorkbenchProps> = ({
     );
     const nextCount = (existing?.votes ?? 0) + 1;
     triggerFeedback('valid', `+1 ${clean}`, `Total sementara: ${nextCount} suara sah`);
+  };
+
+  const handleDecrementWithFeedback = (name: string) => {
+    if (isArchiveReadOnly) return;
+    const clean = normalizeCandidateName(name);
+    if (!clean) return;
+    const existing = summary.candidates.find(
+      (c) => c.name.toLowerCase() === clean.toLowerCase()
+    );
+    if (!existing || existing.votes <= 0) return;
+    onDecrementCandidate(clean);
+    const nextCount = Math.max(0, existing.votes - 1);
+    triggerFeedback('invalid', `-1 ${clean}`, `Total sementara: ${nextCount} suara sah`);
   };
 
   const handleRecordInvalidWithFeedback = (categoryId: InvalidCategoryId) => {
@@ -526,38 +541,65 @@ export const TallyWorkbench: React.FC<TallyWorkbenchProps> = ({
             )}
           </form>
 
-          {/* Quick +1 Chips for existing candidates */}
+          {/* Quick - / + Steppers for existing candidates */}
           {summary.candidates.length > 0 && !isArchiveReadOnly && (
             <div className="space-y-2">
               <div className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
-                Tombol Cepat Calon (Klik +1 Suara Sah)
+                Tombol Cepat Calon (− / + Suara Sah)
               </div>
               <div className="flex flex-wrap gap-2">
                 {summary.candidates.map((c) => (
-                  <button
+                  <div
                     key={c.name}
-                    type="button"
-                    onClick={() => handleRecordValidWithFeedback(c.name)}
-                    className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1.5 text-xs font-bold rounded-lg surface-sub border transition-transform active:scale-95 hover:opacity-90 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 p-1 rounded-lg surface-sub border"
                     style={{ borderColor: 'var(--border-strong)' }}
                   >
-                    <CandidateAvatar
-                      name={c.name}
-                      photos={state.candidatePhotos}
-                      size="xs"
-                      isGold={c.isTiedLeader || c.rank === 1}
-                    />
-                    <span>+1 {c.name}</span>
-                    <span
-                      className="mono-num px-1.5 py-0.5 rounded text-[11px]"
+                    <button
+                      type="button"
+                      onClick={() => handleDecrementWithFeedback(c.name)}
+                      disabled={c.votes <= 0}
+                      aria-label={`Kurangi 1 suara ${c.name}`}
+                      title={`Kurangi 1 suara ${c.name}`}
+                      className="w-7 h-7 rounded-md font-black text-sm leading-none flex items-center justify-center transition-transform active:scale-95 hover:opacity-90 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--accent-red-soft)',
+                        color: 'var(--accent-red)',
+                      }}
+                    >
+                      −
+                    </button>
+                    <div className="inline-flex items-center gap-1.5 px-1 text-xs font-bold">
+                      <CandidateAvatar
+                        name={c.name}
+                        photos={state.candidatePhotos}
+                        size="xs"
+                        isGold={c.isTiedLeader || c.rank === 1}
+                      />
+                      <span>{c.name}</span>
+                      <span
+                        className="mono-num px-1.5 py-0.5 rounded text-[11px]"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          color: 'var(--text-primary)',
+                        }}
+                      >
+                        {c.votes}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRecordValidWithFeedback(c.name)}
+                      aria-label={`Tambah 1 suara ${c.name}`}
+                      title={`Tambah 1 suara ${c.name}`}
+                      className="w-7 h-7 rounded-md font-black text-sm leading-none flex items-center justify-center transition-transform active:scale-95 hover:opacity-90 cursor-pointer"
                       style={{
                         backgroundColor: 'var(--accent-green-soft)',
                         color: 'var(--accent-green-bright)',
                       }}
                     >
-                      {c.votes}
-                    </span>
-                  </button>
+                      +
+                    </button>
+                  </div>
                 ))}
               </div>
             </div>
@@ -643,6 +685,8 @@ export const TallyWorkbench: React.FC<TallyWorkbenchProps> = ({
               onOpenMerge={(name) => onOpenMerge(name)}
               onUploadPhoto={onUploadPhoto}
               onRemovePhoto={onRemovePhoto}
+              onIncrementCandidate={handleRecordValidWithFeedback}
+              onDecrementCandidate={handleDecrementWithFeedback}
             />
           )}
 

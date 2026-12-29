@@ -22,6 +22,8 @@ interface ScoreboardViewProps {
   onOpenMerge?: (candidateName: string) => void;
   onUploadPhoto?: (candidateName: string, dataUrl: string) => void;
   onRemovePhoto?: (candidateName: string) => void;
+  onIncrementCandidate?: (candidateName: string) => void;
+  onDecrementCandidate?: (candidateName: string) => void;
 }
 
 const MiniTallyDots: React.FC<{ votes: number }> = ({ votes }) => {
@@ -102,6 +104,8 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({
   onOpenMerge,
   onUploadPhoto,
   onRemovePhoto,
+  onIncrementCandidate,
+  onDecrementCandidate,
 }) => {
   const isFreshPulse = (name: string) =>
     lastPulseCandidate !== null &&
@@ -304,21 +308,57 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-current/15">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span
-                      className="text-3xl font-extrabold mono-num proj-scale-score"
-                      style={{
-                        color:
-                          c.isTiedLeader || c.rank === 1
-                            ? 'var(--accent-gold-bright)'
-                            : 'var(--text-primary)',
-                      }}
-                    >
-                      {c.votes}
-                    </span>
-                    <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-                      suara sah{showPercentages ? ` · ${c.percentage}%` : ''}
-                    </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-baseline gap-2 min-w-0">
+                      <span
+                        className="text-3xl font-extrabold mono-num proj-scale-score"
+                        style={{
+                          color:
+                            c.isTiedLeader || c.rank === 1
+                              ? 'var(--accent-gold-bright)'
+                              : 'var(--text-primary)',
+                        }}
+                      >
+                        {c.votes}
+                      </span>
+                      <span className="text-xs font-medium truncate" style={{ color: 'var(--text-muted)' }}>
+                        suara sah{showPercentages ? ` · ${c.percentage}%` : ''}
+                      </span>
+                    </div>
+
+                    {isOperator && onIncrementCandidate && onDecrementCandidate && (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => onDecrementCandidate(c.name)}
+                          disabled={c.votes <= 0}
+                          aria-label={`Kurangi 1 suara ${c.name}`}
+                          title={`Kurangi 1 suara ${c.name}`}
+                          className="w-8 h-8 rounded-lg font-black text-base leading-none flex items-center justify-center border transition-transform active:scale-95 hover:opacity-90 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                          style={{
+                            backgroundColor: 'var(--accent-red-soft)',
+                            borderColor: 'rgba(239, 68, 68, 0.35)',
+                            color: 'var(--accent-red)',
+                          }}
+                        >
+                          −
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onIncrementCandidate(c.name)}
+                          aria-label={`Tambah 1 suara ${c.name}`}
+                          title={`Tambah 1 suara ${c.name}`}
+                          className="w-8 h-8 rounded-lg font-black text-base leading-none flex items-center justify-center border transition-transform active:scale-95 hover:opacity-90 cursor-pointer"
+                          style={{
+                            backgroundColor: 'var(--accent-green-soft)',
+                            borderColor: 'rgba(16, 185, 129, 0.35)',
+                            color: 'var(--accent-green-bright)',
+                          }}
+                        >
+                          +
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   {/* Thin live share & margin bar */}
@@ -438,6 +478,39 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({
                       </div>
                     )}
                   </div>
+                  {isOperator && onIncrementCandidate && onDecrementCandidate && (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onDecrementCandidate(c.name)}
+                        disabled={c.votes <= 0}
+                        aria-label={`Kurangi 1 suara ${c.name}`}
+                        title={`Kurangi 1 suara ${c.name}`}
+                        className="w-8 h-8 rounded-lg font-black text-base leading-none flex items-center justify-center border transition-transform active:scale-95 hover:opacity-90 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                        style={{
+                          backgroundColor: 'var(--accent-red-soft)',
+                          borderColor: 'rgba(239, 68, 68, 0.35)',
+                          color: 'var(--accent-red)',
+                        }}
+                      >
+                        −
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onIncrementCandidate(c.name)}
+                        aria-label={`Tambah 1 suara ${c.name}`}
+                        title={`Tambah 1 suara ${c.name}`}
+                        className="w-8 h-8 rounded-lg font-black text-base leading-none flex items-center justify-center border transition-transform active:scale-95 hover:opacity-90 cursor-pointer"
+                        style={{
+                          backgroundColor: 'var(--accent-green-soft)',
+                          borderColor: 'rgba(16, 185, 129, 0.35)',
+                          color: 'var(--accent-green-bright)',
+                        }}
+                      >
+                        +
+                      </button>
+                    </div>
+                  )}
                   {isOperator && onOpenMerge && (
                     <button
                       type="button"

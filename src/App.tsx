@@ -421,6 +421,7 @@ export default function App() {
                 canUndo={canUndo}
                 onReturnToActiveRound={() => setViewingRound(state.currentRound)}
                 onRecordValid={(name) => store.recordValidBallot(name)}
+                onDecrementCandidate={(name) => store.removeLastValidBallot(name)}
                 onRecordInvalid={(catId) => store.recordInvalidBallot(catId)}
                 onUndo={store.undoLastBallot}
                 onOpenMerge={(sourceName = '') =>

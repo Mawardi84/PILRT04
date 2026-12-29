@@ -326,3 +326,29 @@ export function mergeCandidateNames(
     return entry;
   });
 }
+
+export function removeLastValidBallotForCandidate(
+  ballots: BallotEntry[],
+  round: number,
+  candidateName: string
+): { ballots: BallotEntry[]; removed: boolean } {
+  const targetKey = normalizeCandidateName(candidateName).toLowerCase();
+  if (!targetKey) return { ballots, removed: false };
+
+  for (let i = ballots.length - 1; i >= 0; i -= 1) {
+    const entry = ballots[i];
+    if (
+      entry.round === round &&
+      entry.type === 'valid' &&
+      normalizeCandidateName(entry.candidateName).toLowerCase() === targetKey
+    ) {
+      return {
+        ballots: [...ballots.slice(0, i), ...ballots.slice(i + 1)],
+        removed: true,
+      };
+    }
+  }
+
+  return { ballots, removed: false };
+}
+

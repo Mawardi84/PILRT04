@@ -4,6 +4,7 @@ import {
   checkPasal4Eligibility,
   computeTallySummary,
   mergeCandidateNames,
+  removeLastValidBallotForCandidate,
 } from './tally';
 import type { BallotEntry, VoterRef } from '../types/election';
 
@@ -103,3 +104,24 @@ test('mergeCandidateNames consolidates misspelled candidate entries', () => {
   assert.equal(merged[1].candidateName, 'Bambang S.');
   assert.equal(merged[2].type, 'invalid');
 });
+
+test('removeLastValidBallotForCandidate removes only the latest valid ballot for the target candidate in current round', () => {
+  const ballots: BallotEntry[] = [
+    { id: 'r1-a', round: 1, type: 'valid', candidateName: 'Budi', timestamp: 100 },
+    { id: 'r2-a', round: 2, type: 'valid', candidateName: 'Budi', timestamp: 200 },
+    { id: 'r2-b', round: 2, type: 'valid', candidateName: 'Slamet', timestamp: 300 },
+    { id: 'r2-c', round: 2, type: 'valid', candidateName: 'budi', timestamp: 400 },
+  ];
+
+  const firstRemoval = removeLastValidBallotForCandidate(ballots, 2, 'Budi');
+  assert.equal(firstRemoval.removed, true);
+  assert.deepEqual(
+    firstRemoval.ballots.map((b) => b.id),
+    ['r1-a', 'r2-a', 'r2-b']
+  );
+
+  const noMatch = removeLastValidBallotForCandidate(firstRemoval.ballots, 2, 'Tidak Ada');
+  assert.equal(noMatch.removed, false);
+  assert.equal(noMatch.ballots.length, 3);
+});
+

@@ -30,6 +30,7 @@ import {
   computeTallySummary,
   mergeCandidateNames,
   normalizeCandidateName,
+  removeLastValidBallotForCandidate,
 } from '../utils/tally';
 
 interface StoreState {
@@ -45,6 +46,7 @@ interface StoreState {
 type Action =
   | { type: 'RECORD_VALID'; candidateName: string; note?: string; id: string; timestamp: number }
   | { type: 'RECORD_INVALID'; categoryId: InvalidCategoryId; note?: string; id: string; timestamp: number }
+  | { type: 'REMOVE_LAST_VALID_FOR_CANDIDATE'; candidateName: string }
   | { type: 'DELETE_BALLOT'; ballotId: string }
   | { type: 'UNDO' }
   | { type: 'MERGE_NAMES'; sourceName: string; targetName: string }
@@ -159,6 +161,34 @@ function reducer(state: StoreState, action: Action): StoreState {
           ballots: [...el.ballots, newBallot],
           lastPulseCandidate: null,
           lastPulseAt: action.timestamp,
+        },
+      };
+    }
+
+    case 'REMOVE_LAST_VALID_FOR_CANDIDATE': {
+      const prevSummary = computeTallySummary(
+        el.ballots,
+        el.previousRanks,
+        el.admin.dptTotal,
+        el.admin.dptPresent,
+        el.admin.physicalBallotsInBox
+      );
+      const prevRanks = buildRanksMap(prevSummary.candidates);
+      const { ballots: nextBallots, removed } = removeLastValidBallotForCandidate(
+        el.ballots,
+        el.currentRound,
+        action.candidateName
+      );
+      if (!removed) return state;
+
+      return {
+        undoStack: pushUndo(state),
+        election: {
+          ...el,
+          ballots: nextBallots,
+          previousRanks: prevRanks,
+          lastPulseCandidate: null,
+          lastPulseAt: null,
         },
       };
     }
@@ -717,6 +747,10 @@ export function useElectionStore(readOnlyStorageMode = false) {
     dispatch({ type: 'DELETE_BALLOT', ballotId });
   }, []);
 
+  const removeLastValidBallot = useCallback((candidateName: string) => {
+    dispatch({ type: 'REMOVE_LAST_VALID_FOR_CANDIDATE', candidateName });
+  }, []);
+
   const undoLastBallot = useCallback(() => {
     dispatch({ type: 'UNDO' });
   }, []);
@@ -872,6 +906,7 @@ export function useElectionStore(readOnlyStorageMode = false) {
     simRunning,
     recordValidBallot,
     recordInvalidBallot,
+    removeLastValidBallot,
     deleteBallot,
     undoLastBallot,
     mergeNames,
