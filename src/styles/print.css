@@ -1,0 +1,124 @@
+@page {
+  size: 215mm 330mm;
+  margin: 18mm 18mm 18mm 22mm;
+}
+
+@page folio-f4 {
+  size: 215mm 330mm;
+  margin: 18mm 18mm 18mm 22mm;
+}
+
+@page standard-a4 {
+  size: A4;
+  margin: 18mm 18mm 18mm 22mm;
+}
+
+.print-preview-wrapper {
+  background-color: #e2e8f0;
+  padding: 1.5rem;
+}
+
+.print-sheet {
+  width: 215mm;
+  min-height: 330mm;
+  margin: 0 auto 1.5rem auto;
+  padding: 18mm 18mm 18mm 22mm;
+  background-color: #ffffff;
+  color: #000000;
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 11pt;
+  line-height: 1.45;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18);
+  box-sizing: border-box;
+  page: folio-f4;
+}
+
+.print-sheet.paper-f4 {
+  width: 215mm;
+  min-height: 330mm;
+  page: folio-f4;
+}
+
+.print-sheet.paper-a4 {
+  width: 210mm;
+  min-height: 297mm;
+  page: standard-a4;
+}
+
+.print-kop-surat {
+  text-align: center;
+  border-bottom: 4px double #000000;
+  padding-bottom: 8px;
+  margin-bottom: 14px;
+}
+
+.print-kop-surat h1,
+.print-kop-surat h2,
+.print-kop-surat p {
+  margin: 0;
+  color: #000000;
+}
+
+.print-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+  margin-bottom: 10px;
+}
+
+.print-table th,
+.print-table td {
+  border: 1px solid #000000;
+  padding: 5px 7px;
+  text-align: left;
+  vertical-align: top;
+  color: #000000;
+}
+
+.print-table th {
+  background-color: #f3f4f6;
+  font-weight: bold;
+}
+
+@media print {
+  html,
+  body,
+  #root,
+  .app-shell {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-family: 'Times New Roman', Times, serif !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: auto !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-preview-wrapper {
+    background: #ffffff !important;
+    padding: 0 !important;
+  }
+
+  .print-sheet {
+    width: auto !important;
+    min-height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .print-sheet:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .print-sheet-hidden {
+    display: none !important;
+  }
+}

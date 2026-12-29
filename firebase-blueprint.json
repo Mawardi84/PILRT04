@@ -1,0 +1,202 @@
+{
+  "entities": {
+    "LiveSession": {
+      "title": "LiveSession",
+      "description": "Public read-only, non-PII live tally snapshot broadcast from the operator laptop to multiple spectator phones in real time. Contains zero NIK, addresses, witness signatures, voter lists, or base64 photos.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the authenticated election operator who created the live broadcast session.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionActive": {
+          "type": "boolean",
+          "description": "Whether the operator is actively broadcasting live updates to connected phones."
+        },
+        "title": {
+          "type": "string",
+          "description": "Display heading for the election broadcast.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "subtitle": {
+          "type": "string",
+          "description": "Regional subtitle (kelurahan, kecamatan, city).",
+          "maxLength": 160
+        },
+        "currentRound": {
+          "type": "integer",
+          "description": "Active voting round number (1 to 20)."
+        },
+        "isFrozen": {
+          "type": "boolean",
+          "description": "Whether the public broadcast screen is frozen in verification/standby mode."
+        },
+        "isLocked": {
+          "type": "boolean",
+          "description": "Terminal lock state indicating the final winner has been officially decreed."
+        },
+        "winnerName": {
+          "type": "string",
+          "description": "Name of the decreed winner when locked, otherwise empty string.",
+          "maxLength": 120
+        },
+        "winnerVotes": {
+          "type": "integer",
+          "description": "Total valid votes received by the winner."
+        },
+        "winnerPercent": {
+          "type": "number",
+          "description": "Winner share percentage of valid votes (0 to 100)."
+        },
+        "decidedAtText": {
+          "type": "string",
+          "description": "Human-readable decision timestamp shown on winner celebration card.",
+          "maxLength": 80
+        },
+        "tieMode": {
+          "type": "string",
+          "enum": [
+            "none",
+            "single",
+            "transferred_to_second",
+            "musyawarah_mufakat",
+            "runoff_active"
+          ],
+          "description": "Current winner or tie-resolution outcome mode."
+        },
+        "dptTotal": {
+          "type": "integer",
+          "description": "Total registered voters (DPT). Uses -1 when not yet entered."
+        },
+        "dptPresent": {
+          "type": "integer",
+          "description": "Total voters present / exercising voting right. Uses -1 when not yet entered."
+        },
+        "physicalInBox": {
+          "type": "integer",
+          "description": "Physical ballots counted from the ballot box. Uses -1 when not yet entered."
+        },
+        "totalValid": {
+          "type": "integer",
+          "description": "Total valid ballots recorded."
+        },
+        "totalInvalid": {
+          "type": "integer",
+          "description": "Total invalid ballots recorded."
+        },
+        "totalEntered": {
+          "type": "integer",
+          "description": "Sum of valid and invalid ballots entered."
+        },
+        "reconStatus": {
+          "type": "string",
+          "enum": ["unfilled", "matched", "mismatch"],
+          "description": "Live ballot reconciliation state."
+        },
+        "breakingBannerText": {
+          "type": "string",
+          "description": "Optional live announcement banner text for spectator phones.",
+          "maxLength": 200
+        },
+        "breakingBannerActive": {
+          "type": "boolean",
+          "description": "Whether the announcement banner is displayed."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["studio-dark", "emerald-light", "high-contrast"],
+          "description": "Suggested display theme synchronized from operator console."
+        },
+        "candidates": {
+          "type": "array",
+          "description": "Bounded snapshot array (max 25 entries) of candidate standings containing name, votes, percentage, rank, and isTiedLeader."
+        },
+        "invalidCounts": {
+          "type": "object",
+          "description": "Compact breakdown map of the 6 invalid ballot categories."
+        },
+        "lastPulseCandidate": {
+          "type": "string",
+          "description": "Name of the candidate receiving the most recent valid vote pulse.",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on every operator broadcast mutation."
+        }
+      },
+      "required": [
+        "ownerId",
+        "sessionActive",
+        "title",
+        "subtitle",
+        "currentRound",
+        "isFrozen",
+        "isLocked",
+        "winnerName",
+        "winnerVotes",
+        "winnerPercent",
+        "decidedAtText",
+        "tieMode",
+        "dptTotal",
+        "dptPresent",
+        "physicalInBox",
+        "totalValid",
+        "totalInvalid",
+        "totalEntered",
+        "reconStatus",
+        "breakingBannerText",
+        "breakingBannerActive",
+        "theme",
+        "candidates",
+        "invalidCounts",
+        "lastPulseCandidate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server-managed privileged administrator marker document. Client writes are strictly forbidden.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the administrator.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether admin override privileges are active."
+        }
+      },
+      "required": ["uid", "enabled"]
+    }
+  },
+  "firestore": {
+    "/liveSessions/{sessionId}": {
+      "schema": {
+        "$ref": "#/entities/LiveSession"
+      },
+      "description": "Compact public read-only live tally broadcast session identified by an unguessable session ID (8–64 chars). No list access allowed."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminRecord"
+      },
+      "description": "Trusted admin allowlist documents. Read-only to self or existing admin; all client writes blocked."
+    }
+  }
+}

@@ -1,0 +1,188 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // === Phase 3: Reusable Hardened Helpers ===
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSessionId(id) {
+      return id is string && id.size() >= 8 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'fxmawardi@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(data) {
+      return isVerifiedUser() && data.ownerId == request.auth.uid;
+    }
+
+    function isValidCandidateItem(item) {
+      return item is map &&
+        item.keys().hasAll(['name', 'votes', 'percentage', 'rank', 'isTiedLeader']) &&
+        item.keys().hasOnly(['name', 'votes', 'percentage', 'rank', 'isTiedLeader']) &&
+        item.name is string && item.name.size() >= 1 && item.name.size() <= 120 &&
+        item.votes is int && item.votes >= 0 && item.votes <= 100000 &&
+        item.percentage is number && item.percentage >= 0 && item.percentage <= 100 &&
+        item.rank is int && item.rank >= 1 && item.rank <= 25 &&
+        item.isTiedLeader is bool;
+    }
+
+    function isValidInvalidCounts(counts) {
+      return counts is map &&
+        counts.keys().hasAll([
+          'no_stamp_or_paraf',
+          'blank_or_scribbled',
+          'multiple_names',
+          'tms_pasal4',
+          'unreadable_or_ambiguous',
+          'outside_runoff_finalists'
+        ]) &&
+        counts.keys().hasOnly([
+          'no_stamp_or_paraf',
+          'blank_or_scribbled',
+          'multiple_names',
+          'tms_pasal4',
+          'unreadable_or_ambiguous',
+          'outside_runoff_finalists'
+        ]) &&
+        counts.no_stamp_or_paraf is int && counts.no_stamp_or_paraf >= 0 && counts.no_stamp_or_paraf <= 100000 &&
+        counts.blank_or_scribbled is int && counts.blank_or_scribbled >= 0 && counts.blank_or_scribbled <= 100000 &&
+        counts.multiple_names is int && counts.multiple_names >= 0 && counts.multiple_names <= 100000 &&
+        counts.tms_pasal4 is int && counts.tms_pasal4 >= 0 && counts.tms_pasal4 <= 100000 &&
+        counts.unreadable_or_ambiguous is int && counts.unreadable_or_ambiguous >= 0 && counts.unreadable_or_ambiguous <= 100000 &&
+        counts.outside_runoff_finalists is int && counts.outside_runoff_finalists >= 0 && counts.outside_runoff_finalists <= 100000;
+    }
+
+    // Strict schema blueprint matching firebase-blueprint.json verbatim
+    function isValidLiveSession(data) {
+      return data.keys().hasAll([
+          'ownerId', 'sessionActive', 'title', 'subtitle', 'currentRound',
+          'isFrozen', 'isLocked', 'winnerName', 'winnerVotes', 'winnerPercent',
+          'decidedAtText', 'tieMode', 'dptTotal', 'dptPresent', 'physicalInBox',
+          'totalValid', 'totalInvalid', 'totalEntered', 'reconStatus',
+          'breakingBannerText', 'breakingBannerActive', 'theme',
+          'candidates', 'invalidCounts', 'lastPulseCandidate',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'sessionActive', 'title', 'subtitle', 'currentRound',
+          'isFrozen', 'isLocked', 'winnerName', 'winnerVotes', 'winnerPercent',
+          'decidedAtText', 'tieMode', 'dptTotal', 'dptPresent', 'physicalInBox',
+          'totalValid', 'totalInvalid', 'totalEntered', 'reconStatus',
+          'breakingBannerText', 'breakingBannerActive', 'theme',
+          'candidates', 'invalidCounts', 'lastPulseCandidate',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.sessionActive is bool &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.subtitle is string && data.subtitle.size() <= 160 &&
+        data.currentRound is int && data.currentRound >= 1 && data.currentRound <= 20 &&
+        data.isFrozen is bool &&
+        data.isLocked is bool &&
+        data.winnerName is string && data.winnerName.size() <= 120 &&
+        data.winnerVotes is int && data.winnerVotes >= 0 && data.winnerVotes <= 100000 &&
+        data.winnerPercent is number && data.winnerPercent >= 0 && data.winnerPercent <= 100 &&
+        data.decidedAtText is string && data.decidedAtText.size() <= 80 &&
+        data.tieMode in ['none', 'single', 'transferred_to_second', 'musyawarah_mufakat', 'runoff_active'] &&
+        data.dptTotal is int && data.dptTotal >= -1 && data.dptTotal <= 100000 &&
+        data.dptPresent is int && data.dptPresent >= -1 && data.dptPresent <= 100000 &&
+        data.physicalInBox is int && data.physicalInBox >= -1 && data.physicalInBox <= 100000 &&
+        data.totalValid is int && data.totalValid >= 0 && data.totalValid <= 100000 &&
+        data.totalInvalid is int && data.totalInvalid >= 0 && data.totalInvalid <= 100000 &&
+        data.totalEntered is int && data.totalEntered >= 0 && data.totalEntered <= 200000 &&
+        data.totalEntered == data.totalValid + data.totalInvalid &&
+        data.reconStatus in ['unfilled', 'matched', 'mismatch'] &&
+        data.breakingBannerText is string && data.breakingBannerText.size() <= 200 &&
+        data.breakingBannerActive is bool &&
+        data.theme in ['studio-dark', 'emerald-light', 'high-contrast'] &&
+        data.candidates is list && data.candidates.size() <= 25 &&
+        (data.candidates.size() == 0 || isValidCandidateItem(data.candidates[0])) &&
+        isValidInvalidCounts(data.invalidCounts) &&
+        data.lastPulseCandidate is string && data.lastPulseCandidate.size() <= 120 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // === Collection: /liveSessions/{sessionId} ===
+    // Public single-document read ONLY for non-PII live spectator phone view (no listing/scraping).
+    match /liveSessions/{sessionId} {
+      allow get: if isValidSessionId(sessionId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidSessionId(sessionId) &&
+        isValidLiveSession(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidSessionId(sessionId) &&
+        isValidLiveSession(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Admin override (allows unlocking or emergency correction)
+          isAdmin() ||
+          // Tier 2a: Owner live tally sync while election is not terminally locked
+          (
+            isOwner(existing()) &&
+            !existing().isLocked &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'sessionActive', 'title', 'subtitle', 'currentRound',
+              'isFrozen', 'isLocked', 'winnerName', 'winnerVotes', 'winnerPercent',
+              'decidedAtText', 'tieMode', 'dptTotal', 'dptPresent', 'physicalInBox',
+              'totalValid', 'totalInvalid', 'totalEntered', 'reconStatus',
+              'breakingBannerText', 'breakingBannerActive', 'theme',
+              'candidates', 'invalidCounts', 'lastPulseCandidate', 'updatedAt'
+            ])
+          ) ||
+          // Tier 2b: Owner display-only controls allowed even after winner is locked
+          (
+            isOwner(existing()) &&
+            existing().isLocked &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'sessionActive', 'isFrozen', 'breakingBannerText',
+              'breakingBannerActive', 'theme', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidSessionId(sessionId) && (isOwner(existing()) || isAdmin());
+    }
+
+    // === Collection: /admins/{adminId} ===
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isVerifiedUser() && (request.auth.uid == adminId || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+  }
+}
